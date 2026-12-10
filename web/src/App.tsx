@@ -7,12 +7,13 @@ import { RecipientPage } from "./RecipientPage";
 import { SeoPage } from "./seo/SeoPage";
 import { guideBySlug, type SeoPageData } from "./seo/pages";
 import { Shell } from "./Shell";
+import { vaultDestination, type VaultDestination } from "./vaultDestination";
 import { VaultApp } from "./VaultApp";
 
 // Minimal path routing (no router dependency):
 //   /app            → the vault app (login → unlock → view secrets)
 //   /cloud          → Cloud billing, recovery and export controls (no vault unlock)
-//   /s/:token       → the share recipient page (no account)
+//   /s/:token       → the share recipient page (no account; one trailing slash is accepted)
 //   /auth/callback  → the post-OAuth landing (SPA; the API endpoints are proxied elsewhere)
 //   /<guide-slug>   → an indexable guide page (see web/src/seo/pages.ts)
 //   / and the rest  → the landing page (the anonymous marketing surface)
@@ -23,15 +24,17 @@ function route():
   | { name: "callback" }
   | { name: "guide"; page: SeoPageData }
   | { name: "account" }
-  | { name: "vault" } {
+  | { name: "vault"; destination?: VaultDestination } {
   const path = window.location.pathname;
   if (path === "/app" || path === "/app/") {
     return { name: "vault" };
   }
+  const destination = vaultDestination(path);
+  if (destination !== null) return { name: "vault", destination };
   if (path === "/cloud" || path === "/cloud/") {
     return { name: "account" };
   }
-  const share = /^\/s\/([^/]+)$/.exec(path);
+  const share = /^\/s\/([^/]+)\/?$/.exec(path);
   if (share !== null) {
     let token: string;
     try {
@@ -87,7 +90,7 @@ export function App() {
     case "guide":
       return <SeoPage page={current.page} />;
     case "vault":
-      return <VaultApp />;
+      return <VaultApp destination={current.destination} />;
     case "account":
       return <AccountApp />;
   }
