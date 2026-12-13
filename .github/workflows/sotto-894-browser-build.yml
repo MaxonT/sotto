@@ -1,0 +1,53 @@
+name: Sotto 894 web verification
+on:
+  push:
+    branches: ["tmp/ci-sotto-894-browser-build-20261213"]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      - name: Install wasm-pack
+        # Pinned: the action's "latest" resolution isn't reliably semver-aware - it picked
+        # v0.9.1 over the real latest (v0.15.0) on a run during this same session, which reads
+        # like a lexicographic string comparison bug ("9" > "1" as characters), not a semver one.
+        uses: jetli/wasm-pack-action@0d096b08b4e5a7de8c28de67e11e945404e9eefa # v0.4.0
+        with:
+          version: "v0.15.0"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install web deps
+        run: npm ci
+      - name: Dependency audit (shipped deps)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Generate WASM bindings
+        run: npm run build:wasm
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests (vitest)
+        run: npm test
+      - name: Build (vite bundle)
+        run: npx vite build
+      - name: WASM smoke (crypto core loads)
+        run: npm run smoke
+
+      - name: Upload browser build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sotto-894-web-dist
+          path: web/dist
+          if-no-files-found: error
+          retention-days: 1
